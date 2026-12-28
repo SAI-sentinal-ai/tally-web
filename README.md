@@ -6,6 +6,38 @@
 
 [Open Tally in your browser](https://sai-sentinal-ai.github.io/tally-web/) · [Read the source](source/) · [Build your own copy](#build-your-own-copy) · [GPLv3](LICENSE)
 
+## Set up with an agent
+
+For your own local copy, paste this into Claude Code, Codex, Antigravity, OpenCode or another coding agent with terminal access.
+
+```text
+Run https://github.com/SAI-sentinal-ai/tally-web locally for me.
+Read the README and use a fresh checkout. For this session only,
+unset VITE_SUPABASE_URL and VITE_SUPABASE_KEY to keep sync off.
+From source/ with Node 22, run npm ci, npm test and npm run build:web.
+Start npm run dev -- --host 127.0.0.1 and check the local URL.
+If you can use a browser, check that 15% of $240 gives $36 in
+a fresh profile. Leave the server running if possible.
+Give me the link, what you verified and how to stop and restart it.
+```
+
+Use the same address each time to see your local sheets. The hosted app and your local copy store sheets separately.
+
+<details>
+<summary>Prefer a Mac or Windows installer?</summary>
+
+```text
+Build the desktop version of https://github.com/SAI-sentinal-ai/tally-web
+for this Mac or Windows PC. Follow the README’s desktop instructions
+from source/ in a fresh checkout. Check the Tauri 2 prerequisites
+first and ask before changing system tools. For this session only,
+unset VITE_SUPABASE_URL and VITE_SUPABASE_KEY. Run npm ci and npm test,
+then build the installer for this OS. Verify it and show me the file.
+Leave installation, distribution signing and notarisation to me.
+```
+
+</details>
+
 ## Try it in a minute
 
 Paste this into a new sheet.
