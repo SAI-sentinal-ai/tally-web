@@ -6,6 +6,8 @@
 
 ## Done recently
 
+- Linked the [live calculator](https://sai-sentinal-ai.github.io/tally-web/) and [32-second demo](https://sai-sentinal-ai.github.io/tally-web/docs/tally-demo.mp4) above the setup instructions. The example uses the same studio quote as the film.
+
 - [Chrism AI](https://github.com/chrism-ai-labs/tally-web) now hosts the project and setup prompts.
 
 - Added local web and desktop setup prompts. Checked the local calculation in fresh desktop and mobile browser profiles.

@@ -1,12 +1,12 @@
-![Tally by Chrism AI. Type your sums on a notepad and see the answers as you go.](docs/cover.png)
-
 # Tally
 
-**A notepad that does the maths as you type.** Name a value, use it on the next line and change your assumptions without starting again.
+**[Try Tally in your browser](https://sai-sentinal-ai.github.io/tally-web/)** · [Watch the 32-second demo](https://sai-sentinal-ai.github.io/tally-web/docs/tally-demo.mp4) · [Copy the example](#try-it-in-a-minute)
 
-[Open Tally in your browser](https://sai-sentinal-ai.github.io/tally-web/) · [Read the source](source/) · [Build your own copy](#build-your-own-copy) · [GPLv3](LICENSE)
+[![Watch Tally work out a studio quote in 32 seconds. Three overlapping sheets show the quote, everyday maths and saved formulas.](docs/tally-demo.jpg)](https://sai-sentinal-ai.github.io/tally-web/docs/tally-demo.mp4)
 
-[Report an issue](https://github.com/chrism-ai-labs/tally-web/issues) · [Project home](https://github.com/chrism-ai-labs/tally-web)
+**A notepad that does the maths as you type.** Change six hours to eight and the labour, tax and total all update. You can try it without an account.
+
+[Read the source](source/) · [Build your own copy](#build-your-own-copy) · [GPLv3](LICENSE) · [Report an issue](https://github.com/chrism-ai-labs/tally-web/issues) · [Project home](https://github.com/chrism-ai-labs/tally-web)
 
 ## Set up with an agent
 
@@ -42,20 +42,19 @@ Leave installation, distribution signing and notarisation to me.
 
 ## Try it in a minute
 
-Paste this into a new sheet.
+[Open Tally](https://sai-sentinal-ai.github.io/tally-web/) and paste the quote from the demo into a new sheet.
 
 ```text
-# Workshop quote
+# Studio quote
 materials = $340
 hours = 6
 labour = hours * $85
-
 subtotal = materials + labour
 tax = 15% of subtotal
 subtotal + tax
 ```
 
-The total is **$977.50**. Change `hours` to `8` and it becomes **$1,173.00**. Every line that uses your hours updates with it.
+The total is **$977.50**. Change `hours` to `8` and it becomes **$1,173**. Every line that uses your hours updates with it.
 
 | Try this | What you get |
 | --- | --- |
