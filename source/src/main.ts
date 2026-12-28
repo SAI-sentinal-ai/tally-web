@@ -2,10 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { BUILTIN_SIGNATURES, evaluateSheet, FnScope, lastValue, LineResult, Scope, UserFn } from "./engine/evaluate";
 import { copyText, formatValue } from "./engine/format";
-import { Data, load, newSheet, save, Sheet } from "./store";
+import { Data, load, storageReady, newSheet, save, Sheet } from "./store";
+import { syncConfigured } from "./sync/client";
 import { createSync, SyncStatus } from "./sync/sync";
 import { createAccountPanel } from "./ui/account";
-import { createHelp, EXAMPLE_SHEET } from "./ui/help";
+import { createHelp } from "./ui/help";
 import { attachAutocomplete, enclosingCall, Suggestion } from "./ui/autocomplete";
 import { attachKeyRow, fitToVisibleScreen, isTouch, registerOffline } from "./ui/touch";
 
@@ -32,7 +33,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const mod = (text: string) => (isMac ? text.replace(/Ctrl\+/g, "⌘") : text);
 const HINT = isTouch
   ? "Tap an answer to copy it"
-  : mod("Esc hides · Ctrl+Enter copies the answer · Ctrl+H history · Ctrl+G variables");
+  : mod("Ctrl+Enter copies the last answer");
 /** On a phone, focusing the editor pops up the keyboard, so only do it when asked to type. */
 const focusEditor = () => {
   if (!isTouch) input.focus();
@@ -111,6 +112,18 @@ function evaluate() {
       div.textContent = "?";
       div.title = r.error ?? "";
       div.classList.add("err");
+    }
+    if (r.value || div.classList.contains("err")) {
+      div.tabIndex = 0;
+      div.setAttribute("role", "button");
+      div.setAttribute("aria-label", r.value ? "Copy " + div.title : div.title);
+      div.onkeydown = e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          div.click();
+        }
+      };
     }
     if (div.textContent && before[i] !== undefined && before[i] !== div.textContent) div.classList.add("changed");
     resultsInner.appendChild(div);
@@ -305,11 +318,17 @@ function renderHistory() {
     li.querySelector(".h-meta b")!.textContent = last ? formatValue(last) : "";
     li.addEventListener("click", () => {
       openSheet(s);
-      if (isTouch) toggleHistory(false); // the list covers the sheet on a phone
+      if (isTouch || narrow.matches) toggleHistory(false); // the list covers the sheet on a phone
     });
     li.querySelector(".h-del")!.addEventListener("click", (e) => {
       e.stopPropagation();
-      deleteSheet(s);
+      const dialog = $<HTMLDialogElement>("confirm-delete");
+      $("delete-title").textContent = sheetTitle(s);
+      dialog.returnValue = "";
+      dialog.onclose = () => {
+        if (dialog.returnValue === "delete" && !s.deleted) deleteSheet(s);
+      };
+      dialog.showModal();
     });
     historyList.appendChild(li);
   });
@@ -426,14 +445,27 @@ function lastResult(): LineResult | undefined {
 
 /** Copies a line's answer; solved answers keep their extra decimals. */
 async function copy(r: LineResult | undefined) {
-  if (!r?.value) return;
+  if (!r?.value) {
+    if (r?.error) notify(r.error, 4500);
+    return false;
+  }
   const text = copyText(r.value, !!r.solvedFor);
-  await navigator.clipboard.writeText(text);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    notify("Clipboard unavailable. Answer: " + text, 4500);
+    return false;
+  }
   replay(resultsInner.children[lines.indexOf(r)], "copied");
-  toast.textContent = `Copied ${text}`;
+  notify("Copied " + text);
+  return true;
+}
+
+function notify(message: string, duration = 1500) {
+  toast.textContent = message;
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (toast.hidden = true), 1200);
+  toastTimer = window.setTimeout(() => (toast.hidden = true), duration);
 }
 
 /** Restarts a CSS animation on an element by toggling its class. */
@@ -453,6 +485,7 @@ function hide() {
 function onSummoned() {
   app.classList.remove("away");
   replay(app, "summoned"); // a quick fade and lift as the window appears
+  if (help.isOpen() || $<HTMLDialogElement>("confirm-delete").open) return;
   const stale = Date.now() - current.updated > data.settings.reopenMinutes * 60000;
   toggleHistory(false);
   if (account.isOpen()) account.close();
@@ -481,37 +514,52 @@ const help = createHelp({
   mod,
   isMac,
   isTouch,
+  desktop: inTauri,
   onClose: focusEditor,
   // A new sheet with the worked example, as if it had been typed.
-  onTryExample: () => {
+  onTryExample: (example) => {
     openSheet(newSheet());
-    input.value = EXAMPLE_SHEET;
+    input.value = example;
     onEdit();
     input.setSelectionRange(0, 0);
     input.scrollTop = 0;
     syncScroll();
   },
 });
-$("btn-help").addEventListener("click", () => help.toggle());
+function toggleHelp() {
+  if (account.isOpen()) account.close();
+  if (!sidebar.hidden) toggleHistory(false);
+  help.toggle();
+}
+$("btn-help").addEventListener("click", toggleHelp);
+if (inTauri) document.addEventListener("click", e => {
+  if (!(e.target as Element).closest("a.project")) return;
+  e.preventDefault();
+  void invoke("open_project").catch(() => notify("Visit github.com/chrism-ai-labs/tally-web", 5000));
+});
 // Tapping the dimmed area around a panel closes it.
-$("help").addEventListener("click", (e) => e.target === e.currentTarget && help.close());
+$("help").addEventListener("click", e => {
+  const box = $("help").getBoundingClientRect();
+  if (e.target === e.currentTarget &&
+    (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) help.close();
+});
 $("account").addEventListener("click", (e) => e.target === e.currentTarget && account.close());
 
 document.addEventListener("keydown", (e) => {
+  if ($<HTMLDialogElement>("confirm-delete").open || (help.isOpen() && e.key !== "F1")) return;
   const ctrl = e.ctrlKey || e.metaKey;
   if (e.key === "F1") {
     e.preventDefault();
-    help.toggle();
+    toggleHelp();
   } else if (e.key === "Escape") {
     e.preventDefault();
-    if (help.isOpen()) help.close();
-    else if (account.isOpen()) account.close();
+    if (account.isOpen()) account.close();
     else if (!sidebar.hidden) toggleHistory(false);
     else if (mode === "globals") openSheet(current);
     else hide();
   } else if (ctrl && e.key === "Enter") {
     e.preventDefault();
-    void copy(lastResult()).then(hide);
+    void copy(lastResult()).then(copied => { if (copied) hide(); });
   } else if (ctrl && e.key.toLowerCase() === "n") {
     e.preventDefault();
     startNewSheet();
@@ -524,17 +572,22 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-window.addEventListener("beforeunload", () => save(data, true));
+window.addEventListener("beforeunload", () => { void save(data, true); });
 window.addEventListener("online", () => void sync.now());
 window.addEventListener("focus", () => void sync.now());
 
 async function main() {
   data = await load();
+  syncBtn.hidden = !syncConfigured || !storageReady();
   const latest = liveSheets()[0];
   const fresh = latest && Date.now() - latest.updated < data.settings.reopenMinutes * 60000;
   openSheet(fresh ? latest : newSheet());
   help.openIfNew();
   if (inTauri) {
+    await listen("quit-requested", async () => {
+      if (!storageReady() || await save(data, true)) await invoke("finish_quit");
+      else await invoke("show_unsaved");
+    });
     await listen("summoned", onSummoned);
     await listen("new-sheet", () => openSheet(newSheet()));
     // Fully faded while hidden, so the next summon starts from nothing rather than flashing the old sheet.

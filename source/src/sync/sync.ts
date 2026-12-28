@@ -1,3 +1,4 @@
+import { storageReady } from "../store";
 import type { Data } from "../store";
 import { currentUser, supabase } from "./client";
 import { GlobalsRow, markAllDirty, mergeGlobals, mergeSheets, SheetRow, sheetRowsToPush } from "./merge";
@@ -121,6 +122,7 @@ export function createSync(hooks: SyncHooks) {
 
   /** Sync now; if a sync is already running, run once more after it. */
   function now(): Promise<void> {
+    if (!storageReady()) return Promise.resolve();
     clearTimeout(timer);
     if (running) {
       queued = true;

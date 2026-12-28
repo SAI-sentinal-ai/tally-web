@@ -52,11 +52,33 @@ export function newSheet(): Sheet {
   return { id: crypto.randomUUID(), text: "", created: now, updated: now };
 }
 
+let ready = false;
+let lastRead: string | null = null;
+export const storageReady = () => ready;
+
+function warning(message: string) {
+  const el = document.getElementById("save-warning")!;
+  el.hidden = !message;
+  el.textContent = message;
+}
+
 export async function load(): Promise<Data> {
   try {
-    const raw = inTauri ? await invoke<string>("load_data", { name: FILE }) : localStorage.getItem(FILE);
-    if (!raw) return emptyData();
+    const raw = inTauri ? await invoke<string | null>("load_data", { name: FILE }) : localStorage.getItem(FILE);
+    if (!inTauri) lastRead = raw;
+    if (raw === null) {
+      ready = true;
+      return emptyData();
+    }
     const parsed = JSON.parse(raw) as Partial<Data>;
+    if (parsed.version !== 1 || !Array.isArray(parsed.sheets) ||
+        parsed.sheets.some(s => typeof s?.text !== "string" || typeof s.id !== "string") ||
+        (parsed.globals && typeof parsed.globals.text !== "string") ||
+        (parsed.sync?.dirtySheets !== undefined && !Array.isArray(parsed.sync.dirtySheets))) {
+      throw new Error("Unrecognised sheet format");
+    }
+    if (inTauri) await invoke("backup_data");
+    ready = true;
     const base = emptyData();
     return {
       ...base,
@@ -66,6 +88,8 @@ export async function load(): Promise<Data> {
       sync: { ...base.sync, ...parsed.sync },
     };
   } catch (e) {
+    ready = false;
+    warning("Saved sheets could not be read. Saving is paused. Copy new work before closing.");
     console.error("Failed to load data", e);
     return emptyData();
   }
@@ -73,19 +97,28 @@ export async function load(): Promise<Data> {
 
 let timer: number | undefined;
 let pending: Data | undefined;
+// Prevent a delayed native write from racing a newer save on hide or quit.
+let nativeWrite: Promise<boolean> = Promise.resolve(true);
 
 /** Debounced save; `flush` forces it out (e.g. when the window hides). */
 export function save(data: Data, flush = false) {
+  if (!ready) return Promise.resolve(false);
   pending = data;
   clearTimeout(timer);
-  if (flush) void write();
+  if (flush) return write();
   else timer = window.setTimeout(write, 500);
 }
 
-async function write() {
+function write() {
   const data = pending;
   pending = undefined;
-  if (!data) return;
+  if (!data) return nativeWrite;
+  if (!inTauri) return persist(data);
+  nativeWrite = nativeWrite.then(() => persist(data));
+  return nativeWrite;
+}
+
+async function persist(data: Data) {
   // Drop empty sheets and cap history (oldest first). Tombstones and anything
   // not yet synced are always kept.
   const dirty = new Set(data.sync.dirtySheets);
@@ -95,8 +128,20 @@ async function write() {
   const json = JSON.stringify(out, null, 1);
   try {
     if (inTauri) await invoke("save_data", { name: FILE, contents: json });
-    else localStorage.setItem(FILE, json);
+    else {
+      // A stale tab must never replace a newer sheet on hide or unload.
+      if (localStorage.getItem(FILE) !== lastRead) {
+        warning("Sheets changed in another tab. Copy new work before reloading this tab.");
+        return false;
+      }
+      if (json !== lastRead) localStorage.setItem(FILE, json);
+      lastRead = json;
+    }
+    warning("");
+    return true;
   } catch (e) {
+    warning("Could not save changes. Copy this sheet before closing and check available storage.");
     console.error("Failed to save data", e);
+    return false;
   }
 }

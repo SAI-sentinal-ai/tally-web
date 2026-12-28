@@ -1,9 +1,12 @@
 [package]
 name = "tally"
 license = "GPL-3.0-only"
-version = "0.1.0"
+version = "0.6.0"
 description = "Pop-up notepad calculator"
 edition = "2021"
+
+[features]
+portable = []
 
 [lib]
 name = "tally_lib"

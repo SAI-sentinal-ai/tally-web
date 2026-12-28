@@ -77,20 +77,46 @@ fn toggle(app: &AppHandle) {
     }
 }
 
+// Portable builds never fall back to the installed copy's data directory.
+const PORTABLE: bool = cfg!(all(windows, feature = "portable"));
+
+fn portable_dir() -> std::io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    Ok(exe.with_file_name("Data"))
+}
+
+#[tauri::command]
+fn open_project() -> Result<(), String> {
+    // Only this fixed URL can be opened. Never accept a command or URL from the sheet.
+    let url = "https://github.com/chrism-ai-labs/tally-web";
+    let launcher = if cfg!(windows) {
+        PathBuf::from(std::env::var_os("SystemRoot").ok_or("Missing SystemRoot")?).join("explorer.exe")
+    } else if cfg!(target_os = "macos") {
+        PathBuf::from("/usr/bin/open")
+    } else {
+        PathBuf::from("xdg-open")
+    };
+    std::process::Command::new(launcher).arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn data_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err(format!("invalid data name: {name}"));
     }
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let dir = if PORTABLE {
+        portable_dir().map_err(|e| e.to_string())?
+    } else {
+        app.path().app_data_dir().map_err(|e| e.to_string())?
+    };
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir.join(format!("{name}.json")))
 }
 
 #[tauri::command]
-fn load_data(app: AppHandle, name: String) -> Result<String, String> {
+fn load_data(app: AppHandle, name: String) -> Result<Option<String>, String> {
     match fs::read_to_string(data_path(&app, &name)?) {
-        Ok(s) => Ok(s),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(String::new()),
+        Ok(s) => Ok(Some(s)),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -109,13 +135,23 @@ fn hide_window(app: AppHandle) {
     hide(&app);
 }
 
-/// Keep one backup per launch, in case a bad save ever eats the history.
-fn backup_data(app: &AppHandle) {
-    if let Ok(path) = data_path(app, DATA_FILE) {
-        if path.exists() {
-            let _ = fs::copy(&path, path.with_extension("bak.json"));
-        }
-    }
+/// Called after the editor has parsed and validated this launch's file.
+#[tauri::command]
+fn backup_data(app: AppHandle) -> Result<(), String> {
+    let path = data_path(&app, DATA_FILE)?;
+    let tmp = path.with_extension("bak.tmp");
+    fs::copy(&path, &tmp).map_err(|e| e.to_string())?;
+    fs::rename(tmp, path.with_extension("bak.json")).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn show_unsaved(app: AppHandle) {
+    show(&app);
+}
+
+#[tauri::command]
+fn finish_quit(app: AppHandle) {
+    app.exit(0);
 }
 
 /// Turn on "Start with Windows" the first time the app runs; after that it's the user's choice.
@@ -130,22 +166,26 @@ fn enable_autostart_once(app: &AppHandle) {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
+    let autostart_on = !PORTABLE && app.autolaunch().is_enabled().unwrap_or(false);
     let show_item = MenuItem::with_id(app, "show", format!("Show Tally\t{HOTKEY_LABEL}"), true, None::<&str>)?;
     let new_item = MenuItem::with_id(app, "new", "New sheet", true, None::<&str>)?;
     let autostart_item = CheckMenuItem::with_id(app, "autostart", AUTOSTART_LABEL, true, autostart_on, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(
-        app,
-        &[
-            &show_item,
-            &new_item,
-            &PredefinedMenuItem::separator(app)?,
-            &autostart_item,
-            &PredefinedMenuItem::separator(app)?,
-            &quit_item,
-        ],
-    )?;
+    let menu = if PORTABLE {
+        Menu::with_items(app, &[&show_item, &new_item, &quit_item])?
+    } else {
+        Menu::with_items(
+            app,
+            &[
+                &show_item,
+                &new_item,
+                &PredefinedMenuItem::separator(app)?,
+                &autostart_item,
+                &PredefinedMenuItem::separator(app)?,
+                &quit_item,
+            ],
+        )?
+    };
 
     let icon = app.default_window_icon().cloned().expect("app icon missing");
     TrayIconBuilder::with_id("tray")
@@ -159,12 +199,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 show(app);
                 let _ = app.emit("new-sheet", ());
             }
-            "autostart" => {
+            "autostart" if !PORTABLE => {
                 let launcher = app.autolaunch();
                 let _ = if launcher.is_enabled().unwrap_or(false) { launcher.disable() } else { launcher.enable() };
                 let _ = autostart_item.set_checked(launcher.is_enabled().unwrap_or(false));
             }
-            "quit" => app.exit(0),
+            "quit" => { let _ = app.emit("quit-requested", ()); },
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -205,12 +245,26 @@ fn setup_macos(app: &mut tauri::App) -> tauri::Result<()> {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let mut context = tauri::generate_context!();
+    if PORTABLE {
+        // Separate the instance lock from the installed app and put WebView2
+        // state beside the sheets, including first-run preferences.
+        context.config_mut().identifier.push_str(".portable");
+        context.config_mut().app.windows[0].create = false;
+    }
+    let mut builder = tauri::Builder::default()
         // Must be first: a second launch just shows the running instance.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![HIDDEN_ARG])))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)));
+    if !PORTABLE {
+        builder = builder.plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![HIDDEN_ARG])));
+    }
+    builder
         .invoke_handler(tauri::generate_handler![
+            open_project,
             load_data,
+            backup_data,
+            finish_quit,
+            show_unsaved,
             save_data,
             hide_window
         ])
@@ -226,9 +280,17 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "macos")]
             setup_macos(app)?;
+            if PORTABLE {
+                let dir = portable_dir()?;
+                fs::create_dir_all(&dir)?;
+                tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                    .data_directory(dir.join("WebView"))
+                    .build()?;
+            }
             let handle = app.handle();
-            backup_data(handle);
-            enable_autostart_once(handle);
+            if !PORTABLE {
+                enable_autostart_once(handle);
+            }
             build_tray(handle)?;
 
             let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space);
@@ -250,6 +312,6 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Tally");
 }
