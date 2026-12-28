@@ -10,7 +10,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => /^tally-v[0-9]+$/.test(k) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
@@ -40,5 +40,12 @@ async function cacheFirst(request) {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  e.respondWith(e.request.mode === "navigate" ? pageFirst(e.request) : cacheFirst(e.request));
+  const home = new URL(self.registration.scope);
+  const isHome = url.pathname === home.pathname || url.pathname === home.pathname + "index.html";
+  if (e.request.mode === "navigate") {
+    if (isHome) e.respondWith(pageFirst(e.request));
+    return;
+  }
+  if (!url.pathname.startsWith(home.pathname) || url.pathname.startsWith(home.pathname + "source/")) return;
+  e.respondWith(cacheFirst(e.request));
 });

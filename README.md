@@ -1,19 +1,86 @@
-# Tally (web build)
+![Tally by Chrism AI. Type your sums on a notepad and see the answers as you go.](docs/cover.png)
 
-Tally is a notepad calculator: you write sums on lines, name values, and keep a history. This repo holds only the built web app, an installable PWA for my own use.
+# Tally
 
-![Screenshot](docs/screenshot.png)
+**A notepad that does the maths as you type.** Name a value, use it on the next line and change your assumptions without starting again.
 
-## Use
+[Open Tally in your browser](https://sai-sentinal-ai.github.io/tally-web/) · [Read the source](source/) · [Build your own copy](#build-your-own-copy) · [GPLv3](LICENSE)
 
-Open `index.html` through any static file server, for example:
+## Try it in a minute
 
-```bash
-python3 -m http.server
+Paste this into a new sheet.
+
+```text
+# Workshop quote
+materials = $340
+hours = 6
+labour = hours * $85
+
+subtotal = materials + labour
+tax = 15% of subtotal
+subtotal + tax
 ```
 
-There is no source code or build step here. The source lives elsewhere.
+The total is **$977.50**. Change `hours` to `8` and it becomes **$1,173.00**. Every line that uses your hours updates with it.
 
-## Deploy
+| Try this | What you get |
+| --- | --- |
+| `15% of $240` | A percentage of a price |
+| `4 kg in g` | A unit conversion |
+| `margin(60, 100)` | The margin on a sale |
+| `for margin(cost, price) = 40% what should price be?` | Solve backwards after defining `cost = 60` and `price = 80` |
 
-The repo is static files plus a `.nojekyll` file, and the last commit is a "Deploy" commit, so it looks like it is served by GitHub Pages. I have not confirmed the host.
+### Take it with you
+
+- **Web** · Open the [live calculator](https://sai-sentinal-ai.github.io/tally-web/). No account is required for local sheets. Open the help panel for more examples.
+- **iPhone** · In Safari choose Share, then Add to Home Screen. Load it once online before going offline.
+- **Windows and Mac** · Build the desktop app below. Press Ctrl + Alt + Space on Windows or Control + Option + Space on Mac to summon it.
+
+<details>
+<summary>See the phone layout</summary>
+
+<img src="docs/mobile.png" width="360" alt="The same workshop calculation on a phone, with answers on the right.">
+
+</details>
+
+Sheets are stored on your device. Clearing site data can remove them. Keep a separate copy of anything important. Public sync sign-ups are not offered. Self-hosters can configure their own sync service.
+
+## Build your own copy
+
+Use Node.js 22 and npm. The web build works without credentials.
+
+```sh
+git clone https://github.com/SAI-sentinal-ai/tally-web.git
+cd tally-web/source
+npm ci
+npm test
+npm run build:web
+npm run dev
+```
+
+Open the address printed by Vite. The web build goes to `source/dist/`. The deployed site at the repository root uses relative paths so existing home-screen installations keep working.
+
+### Desktop
+
+Install the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform, including Rust. From `source/`, run `npm run tauri dev` to test the app. To build an installer, choose the appropriate command.
+
+```sh
+# Windows
+npm run tauri build -- --bundles nsis
+# macOS
+npm run tauri build -- --bundles app,dmg
+```
+
+### Optional sync
+
+Use a separate Supabase project you control. Review [the schema and access policies](source/supabase/migrations/001_sync.sql) before applying them. Configure email one-time codes. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` in `source/.env.local` and rebuild. Use only a publishable key. Vite embeds both values in the client. Never put service credentials in client configuration.
+
+## Inside Tally
+
+- [Expression engine and tests](source/src/engine/) cover operators, names, units, percentages and solving for a variable.
+- [Desktop shell](source/src-tauri/) handles the shortcut, tray, menus and local files.
+- [Sync and merge tests](source/src/sync/) cover how sheets reconcile across devices.
+
+## Licence
+
+Copyright © 2026 [Chrism AI](https://github.com/SAI-sentinal-ai). Tally is free software under the [GNU General Public License, version 3 only](LICENSE). It comes without warranty. Third-party dependencies retain their own licences. See the [web dependency notices](THIRD_PARTY_NOTICES.md).

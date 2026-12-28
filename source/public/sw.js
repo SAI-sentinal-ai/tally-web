@@ -1,0 +1,51 @@
+// Offline support for the web (iPhone) version. Built files have hashed names and never
+// change, so they're served from the cache; the page itself is fetched fresh when possible,
+// which is how a new version arrives. Sync requests go to Supabase and aren't touched.
+const CACHE = "tally-v2";
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "manifest.webmanifest", "apple-touch-icon.png"])));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => /^tally-v[0-9]+$/.test(k) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+  );
+});
+
+async function pageFirst(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const fresh = await Promise.race([
+      fetch(request),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("slow")), 3000)),
+    ]);
+    if (fresh.ok) cache.put("./", fresh.clone());
+    return fresh;
+  } catch {
+    return (await cache.match("./")) ?? fetch(request);
+  }
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (res.ok) cache.put(request, res.clone());
+  return res;
+}
+
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  const home = new URL(self.registration.scope);
+  const isHome = url.pathname === home.pathname || url.pathname === home.pathname + "index.html";
+  if (e.request.mode === "navigate") {
+    if (isHome) e.respondWith(pageFirst(e.request));
+    return;
+  }
+  if (!url.pathname.startsWith(home.pathname) || url.pathname.startsWith(home.pathname + "source/")) return;
+  e.respondWith(cacheFirst(e.request));
+});

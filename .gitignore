@@ -2,3 +2,11 @@
 .env
 .env.*
 !.env.example
+node_modules/
+dist/
+target/
+src-tauri/gen/
+source/src-tauri/gen/
+supabase/.temp/
+*.log
+.DS_Store
