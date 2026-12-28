@@ -1,5 +1,5 @@
 import { evaluateSheet } from "../engine/evaluate";
-import { formatValue } from "../engine/format";
+import { copyText, formatValue } from "../engine/format";
 
 /** A worked example that shows the main ideas in a few lines. */
 export const EXAMPLE_SHEET = `# Pricing a tree (try changing the numbers)
@@ -24,54 +24,86 @@ timePerTray = timeTaken / traysDone
 
 const SEEN_KEY = "tally-help-seen";
 
-export const lessons = [
-  {
-    name: "First sum", title: "Change the hours. See the total.",
-    text: "Write one calculation per line. Give a number a name with = and use the name again below.",
-    lines: "hours = 6\nrate = $85\nhours * rate", swap: ["6", "8"],
-    action: "Try 8 hours", hint: "In a sheet, select an answer to copy it. Open this example in a new sheet to edit any line.",
-  },
-  {
-    name: "Percentages", title: "Update a quote in one edit",
-    text: "Type + 15% to add tax, or use 15% of a value to show just the tax.",
-    lines: "cost = $340\ntax = 15% of cost\ncost + tax", swap: ["340", "500"],
-    action: "Try $500", hint: "For a discount, try cost - 15% on another line.",
-  },
-  {
-    name: "Margins", title: "Markup and margin differ",
-    text: "Markup compares profit with cost. Margin compares profit with the selling price. A 40% markup gives a 28.57% margin.",
-    lines: "cost = $60\nprice = cost + 40%\nmargin(cost, price)", swap: ["40%", "50%"],
-    action: "Try 50% markup", hint: "Use markup(cost, price) to check the markup.",
-  },
-  {
-    name: "Solve backwards", title: "Find the price for a target margin",
-    text: "Start with a cost and a price. The last line asks Tally to solve for the price without changing the original figures.",
-    lines: "cost = 60\nprice = 80\nmargin(cost, price)\nsolve price: margin(cost, price) = 40%", swap: ["40%", "25%"],
-    action: "Target 25%", hint: "Another way to ask is “for margin = 40% what should price be?”",
-  },
-  {
-    name: "Time & units", title: "Turn a shift into pay",
-    text: "Use “to” for a time range and “in” for a conversion. Rates work with hours, weights and other units.",
-    lines: "shift = 8am to 3pm\nshift * $24.50/h\n4 kg in g\n$12/kg * 500g", swap: ["3pm","5pm"],
-    action: "Finish at 5pm", hint: "For a duration, type 1h30m. Use min for minutes and m for metres.",
-  },
-  {
-    name: "Reuse formulas", title: "Keep a formula for next time",
-    text: "Open Variables to save rates or formulas for every sheet. In a regular sheet the same names belong to that sheet alone.",
-    lines: "fee(x) = x * 10%\nfee($250)\nfee($600)", swap: ["10%", "15%"],
-    action: "Set fee to 15%", hint: "Type the first few letters of a name, then press Tab to accept a suggestion.",
-  },
-] as const;
+/** Each example has one editable number. The rest is ordinary Tally syntax. */
+type Exercise = {
+  name: string;
+  title: string;
+  task: string;
+  field: string;
+  before: string;
+  after: string;
+  initial: string;
+  suggestion: string;
+  tip: string;
+  limit?: number;
+  clock?: boolean;
+};
 
-export function practiceLines(index: number, changed: boolean) {
-  const lesson = lessons[index];
-  const text = changed ? lesson.lines.replace(lesson.swap[0], lesson.swap[1]) : lesson.lines;
+export const hours: Exercise = {
+  name: "Quick start", title: "Change the hours",
+  task: "Replace 6 with 8. Watch the pay change.",
+  field: "Hours", before: "hours = ", after: "\nrate = $85\npay = hours * rate",
+  initial: "6", suggestion: "8", tip: "Each line can use the names above it.",
+};
+
+export function taxFor(value: string): Exercise {
+  return {
+    name: "Add tax", title: "Add tax to the pay", task: "Type 15 on the last line to add 15%.",
+    field: "Tax percentage", before: hours.before + value + hours.after + "\npay + ", after: "%",
+    initial: "", suggestion: "15", tip: "Use a minus sign for a discount.",
+  };
+}
+
+export const topics: Exercise[] = [
+  {
+    name: "Percentages", title: "Try a 20% discount", task: "Change the discount from 10 to 20.",
+    field: "Discount percentage", before: "price = $250\ndiscount = ", after: "%\nprice - discount",
+    initial: "10", suggestion: "20", tip: "Use + instead of − to add a percentage.", limit: 100,
+  },
+  {
+    name: "Markup & margin", title: "Try a 50% markup", task: "Change 40 to 50. Watch the margin on the last line.",
+    field: "Markup percentage", before: "cost = $60\nprice = cost + ", after: "%\nmargin(cost, price)",
+    initial: "40", suggestion: "50", tip: "Markup compares profit with cost. Margin compares it with the selling price.",
+  },
+  {
+    name: "Solve backwards", title: "Find a price for a 40% margin", task: "Change the target from 25 to 40. Tally works out the selling price.",
+    field: "Target margin", before: "cost = $60\nprice = $80\nmargin(cost, price)\nfor margin = ",
+    after: "% what should price be?", initial: "25", suggestion: "40",
+    tip: "The last line finds the new price and leaves the original price intact.", limit: 99.99,
+  },
+  {
+    name: "Time & pay", title: "Finish work at 5pm", task: "Replace 3 with 5 to extend the shift.",
+    field: "Finish time in the afternoon", before: "shift = 8am to ", after: "pm\nshift * $24.50/h",
+    initial: "3", suggestion: "5", tip: "Use “to” for a time range or type a duration like 1h30m.", limit: 12, clock: true,
+  },
+  {
+    name: "Units", title: "Price 750 grams", task: "Change the weight from 500 to 750.",
+    field: "Weight in grams", before: "weight = ", after: "g\nweight in kg\n$12/kg * weight",
+    initial: "500", suggestion: "750", tip: "Use “in” to convert units. Tally also converts them when calculating a price.",
+  },
+  {
+    name: "Reusable formulas", title: "Change both fees at once", task: "Replace 10 with 15 in the formula.",
+    field: "Fee percentage", before: "fee(x) = x * ", after: "%\nfee($250)\nfee($600)",
+    initial: "10", suggestion: "15", tip: "Save the first line in Variables to use fee() in every sheet.",
+  },
+];
+
+export function practice(exercise: Exercise, raw: string) {
+  const trimmed = raw.trim().replace(",", ".");
+  const number = exercise.after.startsWith("%") ? trimmed.replace(/%$/, "") : trimmed;
+  const amount = Number(number);
+  const valid = /^\d+(?:\.\d{1,2})?$/.test(number) && amount <= (exercise.limit ?? 99999)
+    && (!exercise.clock || (amount > 0 && Number.isInteger(amount)));
+  const text = exercise.before + (valid ? String(amount) : "") + exercise.after;
   const rows = evaluateSheet(text).lines;
-  return text.split("\n").map((line, i) => {
-    const r = rows[i];
-    const result = r.kind === "function" ? "Formula" : r.value ? formatValue(r.value, !!r.solvedFor) : "?";
-    return { line, result };
-  });
+  const values = rows.map(r => r.value ? formatValue(r.value, !!r.solvedFor) : r.fn ? "Formula" : "");
+  const last = rows[rows.length - 1];
+  const ready = valid && !!last.value && !rows.some(r => r.kind === "error");
+  return {
+    ready, text, values, amount, changed: ready && (exercise.initial === "" || amount !== Number(exercise.initial)),
+    total: ready ? values[values.length - 1] : "",
+    clipboard: ready && last.value ? copyText(last.value, !!last.solvedFor) : "",
+  };
 }
 
 interface HelpHooks {
@@ -84,79 +116,258 @@ interface HelpHooks {
 }
 
 export function createHelp(hooks: HelpHooks) {
-  const panel = document.querySelector<HTMLDialogElement>("#help")!;
-  const body = document.getElementById("help-body")!;
-  const chapters = document.querySelector<HTMLSelectElement>("#chapters")!;
-  const back = document.getElementById("prev")!;
-  const next = document.getElementById("next")!;
-  const start = document.getElementById("help-try")!;
-  const names = [...lessons.map(l => l.name), "Sheets & shortcuts"];
-  names.forEach((title,i) => chapters.add(new Option(`${i+1}. ${title}`, String(i))));
-  let index = 0;
-  let example = "";
+  const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const panel = get<HTMLDialogElement>("help");
+  const chapters = get<HTMLSelectElement>("chapters");
+  const title = get("lesson-title");
+  const task = get("guide-task");
+  const note = get("guide-note");
+  const sheet = get("practice");
+  const back = get<HTMLButtonElement>("prev");
+  const next = get<HTMLButtonElement>("next");
+  const start = get<HTMLButtonElement>("help-try");
+  const count = get("guide-count");
+  const names = [hours.name, ...topics.map(t => t.name), "Sheets & shortcuts"];
+  names.forEach(name => chapters.add(new Option(name)));
+  let step = 0;
+  let worked = hours.initial;
+  let tax = "";
+  let drafts: string[] = [];
+  let revision = 0;
+  let completedSheet = "";
+
   function close() {
     if (!panel.open) return;
+    revision++;
     panel.close();
     hooks.onClose();
   }
-  function show(i: number) {
-    index = i;
-    chapters.selectedIndex = i;
-    const final = i === lessons.length;
-    document.getElementById("guide-progress")!.style.width = `${100 * (i+1)/names.length}%`;
-    back.hidden = !i;
-    next.textContent = final ? "Done" : "Next →";
-    start.textContent = final ? "Try a sample sheet" : "Open in new sheet";
-    if (final) {
-      example = EXAMPLE_SHEET;
-      const keys = hooks.isTouch ? "Tap an answer to copy. The extra maths keys include ⇥ for suggestions and ⌄ to hide the keyboard." :
-        !hooks.desktop ? hooks.mod("Use the buttons above the sheet. Ctrl+Enter copies the last answer. Open Guide to revisit these examples.") :
-        hooks.mod("Ctrl+Enter copies the last answer. Ctrl+N opens a sheet, Ctrl+H opens History and Ctrl+G toggles Variables. Press F1 for this guide.");
-      const shortcut = hooks.isMac ? "Control + Option + Space" : "Ctrl + Alt + Space";
-      body.innerHTML = `<h2 id="lesson-title" tabindex="-1">Find a sheet again</h2>
-        <p><b>+ New</b> starts a clean sheet. Begin with <code># Studio quote</code> for a title. Search <b>History</b> by name or calculation.</p>
-        <p>Sheets save automatically on this device. After ten minutes away Tally opens a fresh sheet. The previous one stays in History.</p>
-        <p>${keys} ${hooks.desktop ? shortcut+" shows or hides Tally. Esc hides the window." : "Clearing site data can erase local sheets."}</p>
-        <a class="project" target="_blank" rel="noopener noreferrer" href="https://github.com/chrism-ai-labs/tally-web">Star Tally on GitHub ↗</a>`;
-    } else {
-      const lesson = lessons[i];
-      body.innerHTML = `<h2 id="lesson-title" tabindex="-1">${lesson.title}</h2><p>${lesson.text}</p>
-        <div class="practice" aria-live="polite"></div><button id="change-value"></button>
-        <p class="tip">${lesson.hint}</p>`;
-      const change = document.getElementById("change-value")!;
-      const preview = body.querySelector(".practice")!;
-      let changed = false;
-      const render = () => {
-        const rows = practiceLines(index, changed);
-        example = rows.map(r => r.line).join("\n");
-        preview.replaceChildren(...rows.map(({line, result}) => {
-          const row = document.createElement("div");
-          const expression = document.createElement("code");
-          expression.textContent = line;
-          const value = document.createElement("strong");
-          value.textContent = result;
-          row.append(expression, value);
-          return row;
-        }));
-        change.textContent = changed ? "Reset example" : lesson.action;
-      };
-      change.onclick = () => { changed = !changed; render(); };
-      render();
-    }
-    body.scrollTop = 0;
-    document.getElementById("lesson-title")!.focus({preventScroll:true});
+
+  function offerSheet(text: string) {
+    start.hidden = false;
+    start.onclick = () => {
+      close();
+      hooks.onTryExample(text);
+    };
   }
+
+  function shortcuts() {
+    title.textContent = "Sheets & shortcuts";
+    task.textContent = "Start a sheet with # Studio quote to give it a title.";
+    const keys = hooks.isTouch ? "Tap an answer to copy. Use ⇥ for suggestions and ⌄ to hide the keyboard." :
+      hooks.desktop ? hooks.mod("Ctrl+N opens a sheet, Ctrl+H opens History and Ctrl+G toggles Variables. F1 opens this guide.") :
+      hooks.mod("Ctrl+Enter copies the last answer. Tab accepts a suggestion. Use Guide to practise again.");
+    const shortcut = hooks.isMac ? "Control + Option + Space" : "Ctrl + Alt + Space";
+    sheet.innerHTML = `<p><b>+ New</b> starts a blank sheet. Search <b>History</b> by name or calculation.
+      After ten minutes away Tally opens a fresh sheet.</p>
+      <p>Sheets save automatically on this device. ${hooks.desktop ? shortcut+" shows or hides Tally. Esc hides the window." : "Clearing site data can erase local sheets."}</p>
+      <p>${keys}</p><a class="project" href="https://github.com/chrism-ai-labs/tally-web" target="_blank" rel="noopener noreferrer">Star Tally on GitHub ↗</a>`;
+    start.textContent = "Open sample sheet";
+    offerSheet(EXAMPLE_SHEET);
+  }
+
+  function show(browsing = false) {
+    const version = ++revision;
+    const topic = chapters.selectedIndex;
+    const quick = topic === 0;
+    const copying = quick && step === 2;
+    const exercise = quick ? (step === 0 ? hours : taxFor(worked)) : topics[topic - 1];
+    const input = document.createElement("input");
+    const rows: HTMLElement[] = [];
+    sheet.replaceChildren();
+    note.textContent = "";
+    note.className = "";
+    get("help-body").scrollTop = 0;
+    count.textContent = quick ? `${step + 1} of 3` : "";
+    back.textContent = !quick ? "Quick start" : step ? "Back" : "Skip guide";
+    next.hidden = true;
+    next.classList.remove("hint");
+    start.hidden = true;
+    start.textContent = "Open in new sheet";
+    if (!exercise) {
+      shortcuts();
+      if (!browsing) title.focus({ preventScroll: true });
+      return;
+    }
+
+    const split = exercise.before.split("\n");
+    const active = split.length - 1;
+    const initial = quick ? (step ? tax : worked) : drafts[topic - 1];
+    const example = practice(exercise, initial);
+    title.textContent = copying ? "Copy the total" : exercise.title;
+    task.textContent = copying
+      ? `${hooks.isTouch ? "Tap" : "Click"} ${example.total} on the right to copy the number.`
+      : exercise.task;
+    input.id = "guide-value";
+    input.value = initial;
+    input.inputMode = exercise.clock ? "numeric" : "decimal";
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", exercise.field);
+    input.setAttribute("aria-describedby", "lesson-title guide-task guide-note");
+    input.maxLength = 9;
+    input.onfocus = () => input.select();
+    // Mobile Safari sets the caret after dispatching click, undoing an immediate select().
+    input.onclick = () => {
+      if (!hooks.isTouch) return input.select();
+      const value = input.value;
+      setTimeout(() => {
+        if (document.activeElement === input && input.value === value) input.select();
+      }, 0);
+    };
+
+    const lines = example.text.split("\n");
+    const last = lines.length - 1;
+    lines.forEach((line, i) => {
+      const row = document.createElement("div");
+      row.className = "practice-row";
+      const code = document.createElement("code");
+      if (!copying && i === active) {
+        code.append(split[active], input, exercise.after.split("\n")[0]);
+        row.classList.add("editable");
+      } else code.textContent = line;
+      const value = document.createElement(copying && i === last ? "button" : "strong");
+      rows.push(value);
+      row.append(code, value);
+      sheet.append(row);
+    });
+
+    if (copying) {
+      rows.forEach((r, i) => r.textContent = example.values[i]);
+      const button = rows[last];
+      button.id = "copy-example";
+      button.setAttribute("aria-label", "Copy " + example.total);
+      note.textContent = "In a sheet, any answer can be copied this way.";
+      next.hidden = false;
+      next.textContent = "Skip copying";
+      next.classList.add("hint");
+      function finish() {
+        completedSheet = example.text;
+        next.classList.remove("hint");
+        next.textContent = "Finish";
+        next.onclick = close;
+        offerSheet(example.text);
+      }
+      function skipCopy() {
+        title.textContent = "Ready to start";
+        task.textContent = "Open this example to edit any line, or finish to return to the calculator.";
+        finish();
+      }
+      next.onclick = skipCopy;
+      if (completedSheet === example.text) skipCopy();
+      button.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(example.clipboard);
+          if (version !== revision) return;
+          title.textContent = "Copied " + example.clipboard;
+          task.textContent = "It’s ready to paste. Open this example to edit any line, or finish the guide.";
+          note.textContent = "Try more examples from the menu above.";
+          note.className = "success";
+          button.classList.add("done");
+        } catch {
+          if (version !== revision) return;
+          task.textContent = "Clipboard access is blocked. Select the number below to copy it manually.";
+          const manual = document.createElement("input");
+          manual.readOnly = true;
+          manual.value = example.clipboard;
+          manual.setAttribute("aria-label", "Number to copy");
+          note.replaceChildren(manual);
+          manual.focus();
+          manual.select();
+        }
+        finish();
+      };
+      if (!browsing) title.focus({ preventScroll: true });
+      return;
+    }
+
+    function update() {
+      if (exercise.after.startsWith("%")) input.value = input.value.replace(/%\s*$/, "");
+      const result = practice(exercise, input.value);
+      if (quick) {
+        if (step === 0) {
+          title.textContent = result.changed ? "The pay changed" : hours.title;
+          task.textContent = result.changed ? "Try a different number of hours, or add tax." : hours.task;
+        }
+        if (step) tax = input.value;
+        else worked = input.value;
+      } else drafts[topic - 1] = input.value;
+      input.style.width = Math.max(4, Math.min(10, input.value.length + 2)) + "ch";
+      input.setAttribute("aria-invalid", String(!result.ready && !!input.value));
+      rows.forEach((el, i) => {
+        const text = !result.ready && i >= active ? "—" : result.values[i];
+        if (el.textContent !== text) el.textContent = text;
+      });
+      note.className = "";
+      if (!result.ready && input.value) {
+        note.className = "error";
+        note.textContent = exercise.clock ? "Use a whole hour from 1 to 12." :
+          `Try ${exercise.suggestion}, or a number from 0 to ${exercise.limit ?? 99999} with up to two decimal places.`;
+      } else if (!result.ready) {
+        note.textContent = quick && step ? "The word pay carries the amount down from the line above." : `Enter ${exercise.suggestion} or try another number.`;
+      } else if (result.changed) {
+        note.className = "success";
+        note.textContent = quick
+          ? step ? `${result.values[2]} plus ${result.amount}% tax comes to ${result.total}.`
+            : `${result.amount} ${result.amount === 1 ? "hour" : "hours"} at $85 = ${result.total}. The * means multiply.`
+          : `${result.total} · ${exercise.tip}`;
+      } else note.textContent = quick ? "This is a practice sheet. Nothing here is saved." : exercise.tip;
+
+      start.hidden = true;
+      next.hidden = false;
+      next.classList.toggle("hint", !result.changed);
+      if (!result.changed) {
+        next.textContent = "Show me";
+        next.onclick = () => {
+          input.value = exercise.suggestion;
+          update();
+          if (!hooks.isTouch) input.select();
+        };
+      } else if (quick) {
+        next.textContent = step ? "Try copying →" : "Add tax →";
+        next.onclick = () => {
+          if (step === 0) worked = String(result.amount);
+          step++;
+          show();
+        };
+      } else {
+        next.hidden = true;
+        offerSheet(result.text);
+      }
+    }
+    input.oninput = update;
+    input.onkeydown = e => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      if (!next.hidden) next.click();
+      else if (!start.hidden) start.focus();
+    };
+    update();
+    if (browsing) return;
+    if (hooks.isTouch) title.focus({ preventScroll: true });
+    else { input.focus({ preventScroll: true }); input.select(); }
+  }
+
   function open() {
     if (panel.open) return;
+    step = 0;
+    completedSheet = "";
+    worked = hours.initial;
+    tax = "";
+    drafts = topics.map(t => t.initial);
+    chapters.selectedIndex = 0;
     panel.showModal();
-    show(0);
+    show();
     try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* session only */ }
   }
-  chapters.onchange = () => show(chapters.selectedIndex);
-  next.onclick = () => index === lessons.length ? close() : show(index + 1);
-  back.onclick = () => show(index - 1);
-  start.onclick = () => { close(); hooks.onTryExample(example); };
-  document.getElementById("help-close")!.onclick = close;
+  // Keep arrow keys in the topic picker until the learner tabs away.
+  chapters.onchange = () => show(document.activeElement === chapters);
+  back.onclick = () => {
+    if (chapters.selectedIndex) chapters.selectedIndex = 0;
+    else if (step) step--;
+    else return close();
+    show();
+  };
+  get("help-close").onclick = close;
   panel.oncancel = e => { e.preventDefault(); close(); };
   return {
     isOpen: () => panel.open, close, open, toggle: () => panel.open ? close() : open(),

@@ -70,15 +70,22 @@
     </div>
     <dialog id="help" aria-labelledby="lesson-title">
       <div class="guide-top" data-tauri-drag-region>
-        <strong>Tally guide</strong>
-        <select id="chapters" aria-label="Jump to lesson"></select>
+        <svg class="brand" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><rect width="24" height="24" rx="6" fill="currentColor"/><path d="M7 6.5v11m5-11v11m5-11v11M4.5 15l15-6" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <strong data-tauri-drag-region>Tally guide</strong>
+        <select id="chapters" aria-label="Choose a topic"></select>
         <button id="help-close" aria-label="Close guide" title="Close guide (Esc)">×</button>
       </div>
-      <div id="guide-progress"></div>
-      <div id="help-body"></div>
+      <div id="help-body">
+        <span id="guide-count"></span>
+        <h2 id="lesson-title" tabindex="-1"></h2>
+        <p id="guide-task"></p>
+        <div id="practice"></div>
+        <p id="guide-note" role="status"></p>
+      </div>
       <div class="guide-actions">
+        <button id="prev">Back</button>
+        <button id="next"></button>
         <button id="help-try">Open in new sheet</button>
-        <button id="prev">Back</button><button id="next">Next</button>
       </div>
     </dialog>
     <dialog id="confirm-delete" aria-labelledby="confirm-title">

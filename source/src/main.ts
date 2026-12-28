@@ -588,7 +588,11 @@ async function main() {
   const latest = liveSheets()[0];
   const fresh = latest && Date.now() - latest.updated < data.settings.reopenMinutes * 60000;
   openSheet(fresh ? latest : newSheet());
-  help.openIfNew();
+  if (!inTauri && location.search === "?guide") {
+    help.open();
+    // A subsequent reload should return to the sheet as usual.
+    window.history.replaceState(window.history.state, "", location.pathname + location.hash);
+  } else help.openIfNew();
   if (inTauri) {
     await listen("quit-requested", async () => {
       if (!storageReady() || await save(data, true)) await invoke("finish_quit");
