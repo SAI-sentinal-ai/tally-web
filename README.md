@@ -1,8 +1,10 @@
 # Tally
 
-**[Try Tally in your browser](https://sai-sentinal-ai.github.io/tally-web/)** · [Watch the 32-second demo](https://sai-sentinal-ai.github.io/tally-web/docs/tally-demo.mp4) · [Copy the example](#try-it-in-a-minute)
+**[Try Tally in your browser](https://sai-sentinal-ai.github.io/tally-web/)** · [Watch the 32-second demo](https://sai-sentinal-ai.github.io/tally-web/docs/tally-demo.mp4?v=2) · [Copy the example](#try-it-in-a-minute)
 
-[![Watch Tally work out a studio quote in 32 seconds. Three overlapping sheets show the quote, everyday maths and saved formulas.](docs/tally-demo.jpg)](https://sai-sentinal-ai.github.io/tally-web/docs/tally-demo.mp4)
+Install Tally on [Mac or Windows](https://github.com/chrism-ai-labs/tally-web#mac-and-windows), [Android](https://github.com/chrism-ai-labs/tally-web#android) or [iPhone](https://github.com/chrism-ai-labs/tally-web#iphone).
+
+[![Watch Tally work out a studio quote in 32 seconds. Three overlapping sheets show the quote, everyday maths and saved formulas.](docs/tally-demo.jpg)](https://sai-sentinal-ai.github.io/tally-web/docs/tally-demo.mp4?v=2)
 
 **A notepad that does the maths as you type.** Change six hours to eight and the labour, tax and total all update. You can try it without an account.
 
@@ -66,7 +68,7 @@ The total is **$977.50**. Change `hours` to `8` and it becomes **$1,173**. Every
 ### Take it with you
 
 - **Web** · Open the [live calculator](https://sai-sentinal-ai.github.io/tally-web/). No account is required for local sheets. Open the help panel for more examples.
-- **iPhone** · In Safari choose Share, then Add to Home Screen. Load it once online before going offline.
+- **Phone** · Follow the [Android](https://github.com/chrism-ai-labs/tally-web#android) or [iPhone](https://github.com/chrism-ai-labs/tally-web#iphone) instructions to install the web app.
 - **Windows and Mac** · Build the desktop app below. Press Ctrl + Alt + Space on Windows or Control + Option + Space on Mac to summon it.
 
 <details>
