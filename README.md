@@ -6,12 +6,14 @@
 
 [Open Tally in your browser](https://sai-sentinal-ai.github.io/tally-web/) · [Read the source](source/) · [Build your own copy](#build-your-own-copy) · [GPLv3](LICENSE)
 
+[Report an issue](https://github.com/chrism-ai-labs/tally-web/issues) · [Project home](https://github.com/chrism-ai-labs/tally-web)
+
 ## Set up with an agent
 
 For your own local copy, paste this into Claude Code, Codex, Antigravity, OpenCode or another coding agent with terminal access.
 
 ```text
-Run https://github.com/SAI-sentinal-ai/tally-web locally for me.
+Run https://github.com/chrism-ai-labs/tally-web locally for me.
 Read the README and use a fresh checkout. For this session only,
 unset VITE_SUPABASE_URL and VITE_SUPABASE_KEY to keep sync off.
 From source/ with Node 22, run npm ci, npm test and npm run build:web.
@@ -27,7 +29,7 @@ Use the same address each time to see your local sheets. The hosted app and your
 <summary>Prefer a Mac or Windows installer?</summary>
 
 ```text
-Build the desktop version of https://github.com/SAI-sentinal-ai/tally-web
+Build the desktop version of https://github.com/chrism-ai-labs/tally-web
 for this Mac or Windows PC. Follow the README’s desktop instructions
 from source/ in a fresh checkout. Check the Tauri 2 prerequisites
 first and ask before changing system tools. For this session only,
@@ -82,7 +84,7 @@ Sheets are stored on your device. Clearing site data can remove them. Keep a sep
 Use Node.js 22 and npm. The web build works without credentials.
 
 ```sh
-git clone https://github.com/SAI-sentinal-ai/tally-web.git
+git clone https://github.com/chrism-ai-labs/tally-web.git
 cd tally-web/source
 npm ci
 npm test
@@ -115,4 +117,4 @@ Use a separate Supabase project you control. Review [the schema and access polic
 
 ## Licence
 
-Copyright © 2026 [Chrism AI](https://github.com/SAI-sentinal-ai). Tally is free software under the [GNU General Public License, version 3 only](LICENSE). It comes without warranty. Third-party dependencies retain their own licences. See the [web dependency notices](THIRD_PARTY_NOTICES.md).
+Copyright © 2026 [Chrism AI](https://github.com/chrism-ai-labs). Tally is free software under the [GNU General Public License, version 3 only](LICENSE). It comes without warranty. Third-party dependencies retain their own licences. See the [web dependency notices](THIRD_PARTY_NOTICES.md).

@@ -9,4 +9,4 @@ Run `cd source && npm ci && npm test && npm run build:web`. Test in a fresh brow
 
 ## Publishing
 
-GitHub Pages serves the repository root from main. Preserve the public source, licence, documentation and artwork. Verify the published app and its offline behaviour. Do not ship private credentials, account data or test sheets. Keep the existing Pages route stable for home-screen installs.
+The canonical project is chrism-ai-labs/tally-web. GitHub Pages serves the separate SAI-sentinal-ai/tally-web deployment on main. Preserve the public source, licence, documentation and artwork. Verify the published app and its offline behaviour. Do not ship private credentials, account data or test sheets. Keep the existing Pages route stable for home-screen installs.

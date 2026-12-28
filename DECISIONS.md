@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-12-28 Move to Chrism AI
+
+Keep the entire public history in the organisation. The original Pages repository continues to serve the app at the same address so existing home-screen installs and browser storage still work.
+
 ## 2026-12-28 Keep local setup separate from the hosted app
 
 A local checkout lets people test the calculator without credentials. Use an isolated browser for the example so setup cannot change an existing sheet. Keep the live app one click away.

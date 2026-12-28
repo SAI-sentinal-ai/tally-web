@@ -6,6 +6,8 @@
 
 ## Done recently
 
+- [Chrism AI](https://github.com/chrism-ai-labs/tally-web) now hosts the project and setup prompts.
+
 - Added local web and desktop setup prompts. Checked the local calculation in fresh desktop and mobile browser profiles.
 
 - Published the source alongside the web app. Verified the calculation and sync tests and a clean web build.
