@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { BUILTIN_SIGNATURES, evaluateSheet, FnScope, lastValue, LineResult, Scope, UserFn } from "./engine/evaluate";
 import { copyText, formatValue } from "./engine/format";
 import { Data, load, storageReady, newSheet, save, Sheet } from "./store";
-import { syncConfigured } from "./sync/client";
+import { syncConfigured, teamSync } from "./sync/client";
 import { createSync, SyncStatus } from "./sync/sync";
 import { createAccountPanel } from "./ui/account";
 import { createHelp } from "./ui/help";
@@ -28,6 +28,8 @@ const syncLabel = $<HTMLSpanElement>("sync-label");
 
 const inTauri = "__TAURI_INTERNALS__" in window;
 const app = $<HTMLDivElement>("app");
+if (!inTauri) document.documentElement.classList.add("web");
+const webDrawer = matchMedia("(max-width: 1040px)");
 /** Shortcuts use ⌘ on a Mac and Ctrl elsewhere (the handlers accept either). */
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const mod = (text: string) => (isMac ? text.replace(/Ctrl\+/g, "⌘") : text);
@@ -150,6 +152,7 @@ function callHint(): string | null {
 
 function updateStatus() {
   const i = caretLine();
+  input.parentElement!.style.setProperty("--row", String(i));
   const r = lines[i];
   resultsInner.querySelectorAll(".current").forEach((el) => el.classList.remove("current"));
   resultsInner.children[i]?.classList.add("current");
@@ -171,6 +174,7 @@ function updateStatus() {
 }
 
 function syncScroll() {
+  input.parentElement!.style.setProperty("--offset", input.scrollTop + "px");
   highlight.scrollTop = input.scrollTop;
   highlight.scrollLeft = input.scrollLeft;
   resultsInner.style.transform = `translateY(${-input.scrollTop}px)`;
@@ -318,7 +322,7 @@ function renderHistory() {
     li.querySelector(".h-meta b")!.textContent = last ? formatValue(last) : "";
     li.addEventListener("click", () => {
       openSheet(s);
-      if (isTouch || narrow.matches) toggleHistory(false); // the list covers the sheet on a phone
+      if (isTouch || narrow.matches || (!inTauri && webDrawer.matches)) toggleHistory(false); // the list covers the sheet on a phone
     });
     li.querySelector(".h-del")!.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -380,7 +384,7 @@ search.addEventListener("keydown", (e) => {
 // ---------- sync ----------
 
 const SYNC_LABELS: Record<SyncStatus["state"], string> = {
-  off: "Sign in to sync",
+  off: teamSync ? "On this device" : "Sign in to sync",
   syncing: "Syncing…",
   ok: "Synced",
   offline: "Offline",
@@ -413,7 +417,7 @@ const sync = createSync({
   onStatus: (s) => {
     syncBtn.dataset.state = s.state;
     syncLabel.textContent = SYNC_LABELS[s.state];
-    syncBtn.title = s.message ?? (s.email ? `Signed in as ${s.email}` : "Sync across devices");
+    syncBtn.title = s.message ?? (s.email ? `Signed in as ${s.email}` : teamSync ? "Local storage and team sync" : "Sync across devices");
     account.statusChanged();
   },
 });
@@ -430,6 +434,7 @@ const account = createAccountPanel({
 });
 
 syncBtn.addEventListener("click", () => {
+  if (!sidebar.hidden) toggleHistory(false);
   if (account.isOpen()) return account.close();
   account.open();
 });
@@ -509,6 +514,7 @@ answer.addEventListener("click", () => void copy(lastResult()));
 $("btn-new").addEventListener("click", startNewSheet);
 btnGlobals.addEventListener("click", toggleGlobals);
 btnHistory.addEventListener("click", () => toggleHistory());
+$("close-history").addEventListener("click", () => toggleHistory(false));
 
 const help = createHelp({
   mod,

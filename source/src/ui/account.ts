@@ -1,4 +1,4 @@
-import { sendCode, signOut, syncConfigured, verifyCode } from "../sync/client";
+import { sendCode, signOut, syncConfigured, teamSync, verifyCode } from "../sync/client";
 import type { SyncStatus } from "../sync/sync";
 
 interface AccountHooks {
@@ -14,6 +14,7 @@ const escapeHtml = (s: string) =>
 /** The Sync panel: sign in with an emailed code, see sync status, sign out. */
 export function createAccountPanel(hooks: AccountHooks) {
   const panel = document.getElementById("account")!;
+  let teamLogin = false;
   const body = document.getElementById("acct-body")!;
   let step: "email" | "code" = "email";
   let email = "";
@@ -63,8 +64,15 @@ export function createAccountPanel(hooks: AccountHooks) {
       });
       return;
     }
+    if (teamSync && !teamLogin) {
+      body.innerHTML = `<p>Sheets and Variables are saved in this browser. Clearing site data removes them. Copy important work before switching devices.</p>
+        <p class="muted">Cloud sync is limited to existing project team accounts.</p>
+        <button class="link" id="team-login">Team sign-in</button>`;
+      el("team-login").onclick = () => { teamLogin = true; render(); };
+      return;
+    }
     if (step === "email") {
-      body.innerHTML = `<p>Keep your sheets and Variables the same on all your devices. We'll email you a sign-in code.</p>
+      body.innerHTML = `<p>Signing in uploads all sheets and Variables in this browser to this account. Enter an email address to receive a one-time code.</p>
         <input id="acct-email" type="email" placeholder="you@example.com" autocomplete="email" />
         <div class="acct-row"><button class="primary" id="acct-send">Send code</button></div>
         <p class="acct-msg" id="acct-msg"></p>`;
@@ -119,13 +127,14 @@ export function createAccountPanel(hooks: AccountHooks) {
 
   const isOpen = () => !panel.hidden;
 
-  return {
+  const api = {
     isOpen,
     open() {
       panel.hidden = false;
       render();
     },
     close() {
+      if (step === "email") teamLogin = false;
       panel.hidden = true;
       hooks.onClose();
     },
@@ -134,4 +143,6 @@ export function createAccountPanel(hooks: AccountHooks) {
       if (isOpen() && hooks.status().email) render();
     },
   };
+  document.getElementById("acct-close")!.onclick = api.close;
+  return api;
 }

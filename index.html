@@ -16,8 +16,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Tally">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <script type="module" crossorigin src="./assets/index-BtA7EBy1.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DWKSQlUO.css">
+    <script type="module" crossorigin src="./assets/index-MDCPK5JP.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BpYePqef.css">
   </head>
   <body>
     <div id="app">
@@ -29,6 +29,7 @@
       <main>
         <header data-tauri-drag-region>
           <svg class="brand" viewBox="0 0 24 24" width="23" height="23" role="img" aria-label="Tally"><rect width="24" height="24" rx="6" fill="currentColor"/><path d="M7 6.5v11m5-11v11m5-11v11M4.5 15l15-6" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <strong class="wordmark" data-tauri-drag-region>Tally</strong>
           <span id="title" data-tauri-drag-region>Sheet</span>
           <nav>
             <button id="btn-history" title="History (Ctrl+H)">History</button>
@@ -53,7 +54,7 @@
           <div id="results"><div id="results-inner"></div></div>
           <section id="account" hidden>
             <div class="acct-card">
-              <h3>Sync</h3>
+              <div class="account-head"><h3>Sheet storage</h3><button id="acct-close" aria-label="Close sheet storage">×</button></div>
               <div id="acct-body"></div>
             </div>
           </section>

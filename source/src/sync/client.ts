@@ -5,6 +5,7 @@ import { createClient, SupabaseClient, User } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_KEY;
 
+export const teamSync = import.meta.env.VITE_TEAM_SYNC === "true";
 export const syncConfigured = !!(url && key);
 
 export const supabase: SupabaseClient | null = syncConfigured
@@ -20,9 +21,9 @@ export async function currentUser(): Promise<User | null> {
   return data.session?.user ?? null;
 }
 
-/** Emails a one-time code. Creates the account on first use. */
+/** Emails a one-time code. The team build only signs in existing accounts. */
 export async function sendCode(email: string): Promise<void> {
-  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: !teamSync } });
   if (error) throw error;
 }
 
