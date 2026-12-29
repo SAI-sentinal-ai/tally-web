@@ -316,6 +316,30 @@ describe("goal seek", () => {
     expect(r[4].note).toBe("rrp that makes margin(cost,rrp) = 40%");
   });
 
+  it("keeps the original profit beside the ticket price needed for the target", () => {
+    const quote = (seats: number) => results(`seats = ${seats}
+ticket = $50
+sales = seats * ticket
+fees = 5% of sales
+kits = seats * $9.50
+venue = $360
+profit = sales - fees - kits - venue
+for profit = $400 what should ticket be?`).slice(-2);
+    expect(quote(20)).toEqual(["$400", "$50"]);
+    expect(quote(16)).toEqual(["$248", "$60"]);
+  });
+
+  it("finds the break-even quantity across two quotes", () => {
+    const quotes = (qty: number) => results(`qty = ${qty}
+local = qty * $8
+freight = $90
+bulk = qty * $7 + freight
+saving = local - bulk
+for saving = $0 what should qty be?`).slice(-2);
+    expect(quotes(120)).toEqual(["$30", "90"]);
+    expect(quotes(80)).toEqual(["-$10", "90"]);
+  });
+
   it("works back through earlier lines to an input", () => {
     const r = evaluateSheet(sheet + "for margin = 40% what should markup be?").lines[4];
     expect(r.value!.v).toBeCloseTo(40 / 0.6 / 46, 9); // rrp 66.67 = 1.15 * 40 * markup

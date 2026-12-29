@@ -28,13 +28,14 @@ const syncLabel = $<HTMLSpanElement>("sync-label");
 
 const inTauri = "__TAURI_INTERNALS__" in window;
 const app = $<HTMLDivElement>("app");
-if (!inTauri) document.documentElement.classList.add("web");
+if (inTauri) input.placeholder = "hours = 6\nrate = $85\nhours * rate";
+else document.documentElement.classList.add("web");
 const webDrawer = matchMedia("(max-width: 1040px)");
 /** Shortcuts use ⌘ on a Mac and Ctrl elsewhere (the handlers accept either). */
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const mod = (text: string) => (isMac ? text.replace(/Ctrl\+/g, "⌘") : text);
 const HINT = isTouch
-  ? "Tap an answer to copy it"
+  ? "Tap an answer to copy"
   : mod("Ctrl+Enter copies the last answer");
 /** On a phone, focusing the editor pops up the keyboard, so only do it when asked to type. */
 const focusEditor = () => {
@@ -181,6 +182,7 @@ function syncScroll() {
 }
 
 function updateTitle() {
+  title.classList.toggle("empty", mode === "sheet" && !current.text);
   if (mode === "globals") title.textContent = "Variables";
   else title.textContent = sheetTitle(current) || "New sheet";
   btnGlobals.setAttribute("aria-pressed", String(mode === "globals"));
@@ -592,7 +594,11 @@ async function main() {
     help.open();
     // A subsequent reload should return to the sheet as usual.
     window.history.replaceState(window.history.state, "", location.pathname + location.hash);
-  } else help.openIfNew();
+  } else if (inTauri) {
+    help.openIfNew();
+  } else if (!latest) {
+    help.suggest(input);
+  }
   if (inTauri) {
     await listen("quit-requested", async () => {
       if (!storageReady() || await save(data, true)) await invoke("finish_quit");

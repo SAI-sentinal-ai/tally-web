@@ -24,6 +24,10 @@ timePerTray = timeTaken / traysDone
 
 const SEEN_KEY = "tally-help-seen";
 
+function seen(): boolean {
+  try { return localStorage.getItem(SEEN_KEY) === "1"; } catch { return false; }
+}
+
 /** Each example has one editable number. The rest is ordinary Tally syntax. */
 type Exercise = {
   name: string;
@@ -347,7 +351,14 @@ export function createHelp(hooks: HelpHooks) {
     else { input.focus({ preventScroll: true }); input.select(); }
   }
 
+  const guide = get("btn-help");
+  function clearSuggestion() {
+    guide.classList.remove("suggested");
+    guide.querySelector("span")!.textContent = "Guide";
+  }
+
   function open() {
+    clearSuggestion();
     if (panel.open) return;
     step = 0;
     completedSheet = "";
@@ -372,8 +383,13 @@ export function createHelp(hooks: HelpHooks) {
   return {
     isOpen: () => panel.open, close, open, toggle: () => panel.open ? close() : open(),
     openIfNew() {
-      try { if (localStorage.getItem(SEEN_KEY) === "1") return; } catch { /* unavailable */ }
-      open();
+      if (!seen()) open();
+    },
+    suggest(input: HTMLTextAreaElement) {
+      if (seen()) return;
+      guide.classList.add("suggested");
+      guide.querySelector("span")!.textContent = "Try the guide";
+      input.addEventListener("input", clearSuggestion, { once: true });
     },
   };
 }

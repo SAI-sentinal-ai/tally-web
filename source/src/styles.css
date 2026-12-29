@@ -391,6 +391,19 @@ nav button, #sync-btn, #answer, #history li, #ac li, .r, .acct-card button, #key
 #acct-close { color: var(--muted); font-size: 21px; border-radius: 6px; }
 #acct-close:hover { background: var(--hover); }
 .web { --row-tint: color-mix(in srgb, var(--result) 6%, transparent); }
+.web #btn-help.suggested { color: var(--result); font-weight: 600; }
+.web #btn-help.suggested span { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 460px) {
+  .web #title.empty { display: none; }
+  .web header:has(#title.empty) .brand { display: block; margin-right: 0; }
+  .web nav button { min-height: 36px; white-space: nowrap; }
+}
+@media (max-width: 360px) {
+  .web header:has(#title.empty) .brand { display: none; }
+  .web #title.empty + nav { width: 100%; justify-content: space-between; }
+  .web nav button { padding-inline: 4px; }
+  .web footer { gap: 3px; }
+}
 .web #edit { overflow: hidden; }
 .web #edit:focus-within::before {
   content: ""; position: absolute; left: 0; right: 0; height: var(--line);
