@@ -78,7 +78,7 @@ The total is **$977.50**. Change `hours` to `8` and it becomes **$1,173**. Every
 
 </details>
 
-Sheets are stored on your device. Clearing site data can remove them. Keep a separate copy of anything important. Public sync sign-ups are not offered. Self-hosters can configure their own sync service.
+The web app saves sheets in this browser on this device. The desktop app saves them on the computer. Sheets do not sync between devices. Keep a copy of important calculations before switching devices or clearing site data. Self-hosters can configure their own sync service.
 
 ## Build your own copy
 

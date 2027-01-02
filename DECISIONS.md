@@ -1,5 +1,9 @@
 # Decisions
 
+## 2027-01-03 Keep web sheets on the device
+
+Build the public calculator with sync settings unset, as for the desktop downloads. This keeps calculations in the browser and removes the unused team sign-in. Keep the same site address, storage key and service worker so returning visitors can reopen their sheets. Self-hosting options remain available in the source. To undo the deployment, restore the previous page entry point and check online and offline loading.
+
 ## 2026-12-28 Move to Chrism AI
 
 Keep the entire public history in the organisation. The original Pages repository continues to serve the app at the same address so existing home-screen installs and browser storage still work.
